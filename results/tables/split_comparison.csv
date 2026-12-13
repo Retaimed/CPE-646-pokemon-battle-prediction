@@ -1,0 +1,4 @@
+model,random_battle_split,split_by_pokemon
+BackpropNN,0.946,0.9403067107011994
+KNN,0.8754,0.8570977614213355
+LogisticRegression,0.8879,0.8853608854935434
