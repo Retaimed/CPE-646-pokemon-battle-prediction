@@ -16,6 +16,7 @@ class SubsampledSVM:
         if len(X) > self.max_samples:
             idx = np.random.default_rng(self.seed).choice(len(X), self.max_samples, replace=False)
             X, y = X[idx], y[idx]
+            
         self.clf.fit(X, y)
         return self
 

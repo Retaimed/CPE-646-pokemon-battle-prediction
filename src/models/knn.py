@@ -16,6 +16,7 @@ class KNN:
         """Labels of the kmax nearest training points, sorted nearest first."""
         X = np.asarray(X, np.float32)
         out = np.empty((len(X), kmax), np.int8)
+        
         for s in range(0, len(X), self.chunk):
             xb = X[s:s + self.chunk]
             d2 = (xb ** 2).sum(1)[:, None] + self.sq[None, :] - 2.0 * (xb @ self.X.T)
@@ -29,7 +30,7 @@ class KNN:
         return self.neighbor_labels(X, self.k).mean(1)
 
     def predict(self, X):
-        return (self.predict_proba(X) > 0.5).astype(int)   # use odd k to avoid ties
+        return (self.predict_proba(X) > 0.5).astype(int)
 
     def accuracy_for_ks(self, X, y, ks):
         """Validation accuracy for several k at once (one neighbour search)."""

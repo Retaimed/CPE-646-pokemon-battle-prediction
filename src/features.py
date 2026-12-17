@@ -4,7 +4,7 @@ from .type_chart import matchup_matrix
 
 STATS = ["HP", "Attack", "Defense", "Sp. Atk", "Sp. Def", "Speed"]
 BASE = STATS + ["Legendary"]
-GROUPS = STATS + ["Legendary", "TypeMatchup"]   # units for the ablation study
+GROUPS = STATS + ["Legendary", "TypeMatchup"]
 
 
 class FeatureBuilder:
@@ -21,6 +21,7 @@ class FeatureBuilder:
         self.stats = pokemon[BASE].to_numpy(float)
         self.M = matchup_matrix(pokemon["Type 1"], pokemon["Type 2"])
         self.names, self.col_group = [], []
+
         for s in BASE:
             if mode == "raw":
                 self.names += [f"first_{s}", f"second_{s}"]
@@ -35,6 +36,7 @@ class FeatureBuilder:
     def build(self, a, b):
         A, B = self.stats[a], self.stats[b]
         type_cols = np.column_stack([self.M[a, b], self.M[b, a]])
+
         if self.mode == "raw":
             inter = np.empty((len(a), 2 * A.shape[1]))
             inter[:, 0::2], inter[:, 1::2] = A, B
@@ -64,5 +66,4 @@ class Standardizer:
 def augment_swap(a, b, y):
     """Order swapping: add every battle again with the two Pokemon exchanged
     (and the label flipped), so the model cannot learn a position bias."""
-    return (np.concatenate([a, b]), np.concatenate([b, a]),
-            np.concatenate([y, 1 - y]))
+    return (np.concatenate([a, b]), np.concatenate([b, a]), np.concatenate([y, 1 - y]))

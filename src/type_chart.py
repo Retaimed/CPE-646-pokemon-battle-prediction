@@ -6,7 +6,6 @@ TYPES = ["Normal", "Fire", "Water", "Electric", "Grass", "Ice", "Fighting",
          "Dragon", "Dark", "Steel", "Fairy"]
 TYPE_INDEX = {t: i for i, t in enumerate(TYPES)}
 
-# attacker: (super effective against, not very effective against, no effect on)
 _RULES = {
     "Normal":   ([], ["Rock", "Steel"], ["Ghost"]),
     "Fire":     (["Grass", "Ice", "Bug", "Steel"], ["Fire", "Water", "Rock", "Dragon"], []),
@@ -56,10 +55,9 @@ def matchup_matrix(type1, type2):
     has2 = np.array([t != "None" for t in type2])
     t2 = np.array([TYPE_INDEX.get(t, 0) for t in type2])
 
-    # attack_vec[a, d] = best multiplier a's types give against single defending type d
     attack_vec = CHART[t1].copy()
     attack_vec[has2] = np.maximum(attack_vec[has2], CHART[t2][has2])
 
-    m = attack_vec[:, t1]                                   # vs defender's type 1
-    m = m * np.where(has2[None, :], attack_vec[:, t2], 1.0)  # x defender's type 2
+    m = attack_vec[:, t1]
+    m = m * np.where(has2[None, :], attack_vec[:, t2], 1.0)
     return m

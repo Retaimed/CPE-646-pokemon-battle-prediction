@@ -13,7 +13,7 @@ class GaussianBayes:
             Xc = X[y == c]
             mu = Xc.mean(0)
             d = Xc - mu
-            cov = d.T @ d / len(Xc) + self.reg * np.eye(X.shape[1])   # MLE (divide by N)
+            cov = d.T @ d / len(Xc) + self.reg * np.eye(X.shape[1])
             _, logdet = np.linalg.slogdet(cov)
             self.params.append((mu, np.linalg.inv(cov), logdet, np.log(len(Xc) / len(X))))
         return self

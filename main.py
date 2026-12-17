@@ -16,6 +16,7 @@ from src.features import FeatureBuilder
 from src.split import pokemon_folds
 from src.evaluate import cross_validate, summarize, random_split_eval, tune
 from src.ablation import run_ablation
+from src.visualizations import generate_extra_figures
 from src.baselines import baseline_factories
 from src.models.knn import KNN
 from src.models.backprop_nn import BackpropNN
@@ -59,7 +60,7 @@ def main():
     os.makedirs(TABLES, exist_ok=True); os.makedirs(FIGS, exist_ok=True)
     t_start = time.time()
 
-    # ---------------------------------------------------------------- data
+    
     pokemon, a, b, y = load_data()
     n_pokemon = len(pokemon)
     print(f"{n_pokemon} Pokemon, {len(y)} battles")
@@ -73,7 +74,7 @@ def main():
     print(f"Feature mode={args.mode}, {len(fb.names)} features; "
           f"{args.folds}-fold CV grouped by Pokemon")
 
-    # ------------------------------------------------------------ tuning
+    
     print("\n[1/5] Tuning k (KNN) and hidden units (NN) on a validation set of Pokemon")
     nn_kw = dict(epochs=args.epochs, seed=args.seed)
     best_k, knn_acc, best_h, nn_acc = tune(fb, a, b, y, folds, n_pokemon, nn_kwargs=nn_kw)
@@ -91,13 +92,14 @@ def main():
         **baseline_factories(include_svm=not args.no_svm),
     }
 
-    # ------------------------------------------------- main comparison
+    
     print("\n[2/5] Main comparison (test Pokemon never seen in training)")
     res = cross_validate(factories, fb, a, b, y, folds, n_pokemon, swap=True)
     table = summarize(res)
     table.to_csv(os.path.join(TABLES, "model_comparison.csv"), index=False)
     print("\n", table[["model", "accuracy_mean", "accuracy_std", "order_consistency"]].round(4).to_string(index=False))
     save_confusions(res, ["BackpropNN", "KNN"], os.path.join(FIGS, "confusion_matrices.png"))
+
     for n in ["BackpropNN", "KNN"]:
         print(f"\nConfusion matrix summed over folds: {n}\n{res[n]['cm']}")
 
@@ -113,10 +115,11 @@ def main():
     plt.xlabel("epoch"); plt.ylabel("training squared error (per battle)")
     plt.tight_layout(); plt.savefig(os.path.join(FIGS, "nn_training_curve.png"), dpi=150); plt.close()
 
-    # -------------------------------------------- first-position bias
+    
     print("\n[3/5] First-position bias: with vs without order swapping")
     bias_models = {k: factories[k] for k in ["BackpropNN", "KNN", "LogisticRegression"]}
     rows = []
+
     for swap in (False, True):
         r = cross_validate(bias_models, fb, a, b, y, folds, n_pokemon, swap=swap, verbose=False)
         for n, v in r.items():
@@ -127,7 +130,7 @@ def main():
     bias.to_csv(os.path.join(TABLES, "position_bias.csv"), index=False)
     print(bias.round(4).to_string(index=False))
 
-    # --------------------------------- pokemon split vs random split
+    
     print("\n[4/5] Split by Pokemon vs ordinary random battle split")
     rand = random_split_eval(bias_models, fb, a, b, y, seed=args.seed)
     cmp_rows = [dict(model=n, random_battle_split=rand[n],
@@ -137,7 +140,7 @@ def main():
     cmp_df.to_csv(os.path.join(TABLES, "split_comparison.csv"), index=False)
     print(cmp_df.round(4).to_string(index=False))
 
-    # ---------------------------------------------------- ablation
+    
     print("\n[5/5] Feature ablation (remove one feature group at a time)")
     abl_models = {k: factories[k] for k in ["BackpropNN", "LogisticRegression"]}
     abl = run_ablation(abl_models, fb, a, b, y, folds, n_pokemon)
@@ -150,6 +153,10 @@ def main():
     plt.barh(sub["removed"], sub["drop_vs_full"])
     plt.xlabel("accuracy drop when removed (BackpropNN)")
     plt.tight_layout(); plt.savefig(os.path.join(FIGS, "ablation.png"), dpi=150); plt.close()
+
+    
+    print("\nGenerating additional figures")
+    generate_extra_figures(TABLES, FIGS)
 
     print(f"\nDone in {(time.time() - t_start) / 60:.1f} min. See results/tables and results/figures.")
 

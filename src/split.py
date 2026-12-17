@@ -15,6 +15,7 @@ def split_battles(a, b, test_pokemon, n_pokemon, exclude_pokemon=None):
     held = np.zeros(n_pokemon, bool)
     held[test_pokemon] = True
     bad = np.zeros(n_pokemon, bool)
+    
     if exclude_pokemon is not None:
         bad[exclude_pokemon] = True
     train = ~held[a] & ~held[b] & ~bad[a] & ~bad[b]
