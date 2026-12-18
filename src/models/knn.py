@@ -1,38 +1,43 @@
-"""K-nearest neighbours (Euclidean distance, majority vote), from scratch."""
+# K-nearest neighbors (Euclidean distance, majority vote)
 import numpy as np
 
 
-class KNN:
-    def __init__(self, k=5, chunk=512):
-        self.k, self.chunk = k, chunk
+# For every test sample, find the labels of its kmax nearest training samples
+# (nearest first). The work is done in chunks so we do not run out of memory
+def neighbor_labels(X_train, y_train, X_test, kmax, chunk=512):
+    X_train = np.asarray(X_train, dtype=np.float32)
+    X_test = np.asarray(X_test, dtype=np.float32)
+    y_train = np.asarray(y_train, dtype=np.int8)
+    train_sq = np.sum(X_train ** 2, axis=1)
+    labels = np.zeros((len(X_test), kmax), dtype=np.int8)
 
-    def fit(self, X, y):
-        self.X = np.asarray(X, np.float32)
-        self.y = np.asarray(y, np.int8)
-        self.sq = (self.X ** 2).sum(1)
-        return self
+    for start in range(0, len(X_test), chunk):
+        x = X_test[start:start + chunk]
 
-    def neighbor_labels(self, X, kmax):
-        """Labels of the kmax nearest training points, sorted nearest first."""
-        X = np.asarray(X, np.float32)
-        out = np.empty((len(X), kmax), np.int8)
-        
-        for s in range(0, len(X), self.chunk):
-            xb = X[s:s + self.chunk]
-            d2 = (xb ** 2).sum(1)[:, None] + self.sq[None, :] - 2.0 * (xb @ self.X.T)
-            idx = np.argpartition(d2, kmax - 1, axis=1)[:, :kmax]
-            order = np.argsort(np.take_along_axis(d2, idx, 1), axis=1)
-            idx = np.take_along_axis(idx, order, 1)
-            out[s:s + len(xb)] = self.y[idx]
-        return out
+        # squared distance: ||x - t||^2 = ||x||^2 + ||t||^2 - 2 x.t
+        x_sq = np.sum(x ** 2, axis=1).reshape(-1, 1)
+        d2 = x_sq + train_sq - 2.0 * (x @ X_train.T)
 
-    def predict_proba(self, X):
-        return self.neighbor_labels(X, self.k).mean(1)
+        # pick the kmax smallest distances, then sort just those
+        idx = np.argpartition(d2, kmax - 1, axis=1)[:, :kmax]
+        order = np.argsort(np.take_along_axis(d2, idx, axis=1), axis=1)
+        idx = np.take_along_axis(idx, order, axis=1)
+        labels[start:start + len(x)] = y_train[idx]
 
-    def predict(self, X):
-        return (self.predict_proba(X) > 0.5).astype(int)
+    return labels
 
-    def accuracy_for_ks(self, X, y, ks):
-        """Validation accuracy for several k at once (one neighbour search)."""
-        nl = self.neighbor_labels(X, max(ks))
-        return {k: float(((nl[:, :k].mean(1) > 0.5).astype(int) == y).mean()) for k in ks}
+
+# Majority vote of the k neighbors (use an odd k so there are no ties)
+def predict_knn(X_train, y_train, X_test, k=5):
+    labels = neighbor_labels(X_train, y_train, X_test, k)
+    return (labels.mean(axis=1) > 0.5).astype(int)
+
+
+# Accuracy for several values of k, searching for neighbors only once
+def knn_accuracy_for_ks(X_train, y_train, X_test, y_test, ks):
+    labels = neighbor_labels(X_train, y_train, X_test, max(ks))
+    results = {}
+    for k in ks:
+        predicted = (labels[:, :k].mean(axis=1) > 0.5).astype(int)
+        results[k] = float(np.mean(predicted == y_test))
+    return results

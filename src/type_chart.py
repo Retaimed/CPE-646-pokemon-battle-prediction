@@ -1,12 +1,12 @@
-"""18x18 Pokemon type effectiveness chart (Gen 6+) and matchup features."""
+# 18x18 Pokemon type effectiveness chart (Gen 6+) and matchup features
 import numpy as np
 
 TYPES = ["Normal", "Fire", "Water", "Electric", "Grass", "Ice", "Fighting",
          "Poison", "Ground", "Flying", "Psychic", "Bug", "Rock", "Ghost",
          "Dragon", "Dark", "Steel", "Fairy"]
-TYPE_INDEX = {t: i for i, t in enumerate(TYPES)}
 
-_RULES = {
+# For each attacking type: [super effective against], [not very effective against], [no effect on]
+RULES = {
     "Normal":   ([], ["Rock", "Steel"], ["Ghost"]),
     "Fire":     (["Grass", "Ice", "Bug", "Steel"], ["Fire", "Water", "Rock", "Dragon"], []),
     "Water":    (["Fire", "Ground", "Rock"], ["Water", "Grass", "Dragon"], []),
@@ -31,33 +31,38 @@ _RULES = {
 }
 
 
+# Build the chart: chart[attacking type, defending type] = damage multiplier
 def build_chart():
-    """CHART[attacking_type, defending_type] = damage multiplier."""
-    chart = np.ones((len(TYPES), len(TYPES)))
-    for atk, (se, nve, imm) in _RULES.items():
-        for d in se:
-            chart[TYPE_INDEX[atk], TYPE_INDEX[d]] = 2.0
-        for d in nve:
-            chart[TYPE_INDEX[atk], TYPE_INDEX[d]] = 0.5
-        for d in imm:
-            chart[TYPE_INDEX[atk], TYPE_INDEX[d]] = 0.0
+    chart = np.ones((18, 18))    # every matchup starts as normal damage
+    for attack in RULES:
+        strong, weak, no_effect = RULES[attack]
+        row = TYPES.index(attack)
+        for defend in strong:
+            chart[row, TYPES.index(defend)] = 2.0
+        for defend in weak:
+            chart[row, TYPES.index(defend)] = 0.5
+        for defend in no_effect:
+            chart[row, TYPES.index(defend)] = 0.0
     return chart
 
 
-CHART = build_chart()
-
-
+# M[a, b] = best damage multiplier that Pokemon a can get against Pokemon b
+# using one of its own types. If b has two types, the multipliers are multiplied.
 def matchup_matrix(type1, type2):
-    """M[a, b] = best damage multiplier Pokemon a can get with one of its own
-    types against Pokemon b (b's two types multiply together).
-    type1/type2 are sequences of type names; type2 uses "None" when absent."""
-    t1 = np.array([TYPE_INDEX[t] for t in type1])
-    has2 = np.array([t != "None" for t in type2])
-    t2 = np.array([TYPE_INDEX.get(t, 0) for t in type2])
+    chart = build_chart()
+    type1 = list(type1)
+    type2 = list(type2)
+    n = len(type1)
 
-    attack_vec = CHART[t1].copy()
-    attack_vec[has2] = np.maximum(attack_vec[has2], CHART[t2][has2])
+    M = np.zeros((n, n))
+    for a in range(n):
+        # best multiplier that Pokemon a has against each single type
+        best = chart[TYPES.index(type1[a])]
+        if type2[a] != "None":
+            best = np.maximum(best, chart[TYPES.index(type2[a])])
 
-    m = attack_vec[:, t1]
-    m = m * np.where(has2[None, :], attack_vec[:, t2], 1.0)
-    return m
+        for b in range(n):
+            M[a, b] = best[TYPES.index(type1[b])]
+            if type2[b] != "None":
+                M[a, b] = M[a, b] * best[TYPES.index(type2[b])]
+    return M

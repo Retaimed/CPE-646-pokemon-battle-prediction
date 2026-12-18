@@ -1,4 +1,4 @@
-"""Load and clean the Kaggle Pokemon Challenge data."""
+# Load and clean the Kaggle Pokemon Challenge data
 import os
 import numpy as np
 import pandas as pd
@@ -7,30 +7,27 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(ROOT, "data")
 
 
+# Returns:
+#   pokemon = table with one row per Pokemon, sorted by ID
+#   a, b    = row numbers of the first and second Pokemon in each battle
+#   y       = 1 if the FIRST Pokemon won, else 0
 def load_data(data_dir=DATA_DIR):
-    """Return (pokemon_df, a, b, y).
-
-    pokemon_df : one row per Pokemon, sorted by ID, Type 2 NaN -> "None"
-    a, b       : row indices (0..799) of the first / second Pokemon in each battle
-    y          : 1 if the FIRST Pokemon won, else 0
-    """
     pokemon = pd.read_csv(os.path.join(data_dir, "pokemon.csv"))
     combats = pd.read_csv(os.path.join(data_dir, "combats.csv"))
 
+    # Clean the data
     pokemon = pokemon.rename(columns={"#": "ID"})
-    pokemon["Type 2"] = pokemon["Type 2"].fillna("None")
-    pokemon["Legendary"] = (
-        pokemon["Legendary"].astype(str).str.lower().isin(["true", "1"]).astype(int)
-    )
+    pokemon["Type 2"] = pokemon["Type 2"].fillna("None")    # some Pokemon have only one type
+    legendary = pokemon["Legendary"].astype(str).str.lower()
+    pokemon["Legendary"] = legendary.isin(["true", "1"]).astype(int)    # True/False -> 1/0
     pokemon = pokemon.sort_values("ID").reset_index(drop=True)
 
-    id_to_row = {pid: i for i, pid in enumerate(pokemon["ID"])}
+    # The battle file uses Pokemon IDs, so change each ID into a row number
+    id_to_row = {}
+    for row, pokemon_id in enumerate(pokemon["ID"]):
+        id_to_row[pokemon_id] = row
+
     a = combats["First_pokemon"].map(id_to_row).to_numpy()
     b = combats["Second_pokemon"].map(id_to_row).to_numpy()
     y = (combats["Winner"] == combats["First_pokemon"]).astype(int).to_numpy()
     return pokemon, a, b, y
-
-
-def first_position_win_rate(y):
-    """Fraction of battles won by the Pokemon listed first (0.5 = no bias)."""
-    return float(np.mean(y))

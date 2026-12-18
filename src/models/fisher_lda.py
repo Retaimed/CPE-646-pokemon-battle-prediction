@@ -1,23 +1,24 @@
-"""Fisher linear discriminant for two classes."""
+# Fisher linear discriminant for two classes
 import numpy as np
 
 
-class FisherLDA:
-    def __init__(self, reg=1e-6):
-        self.reg = reg
+def train_fisher_lda(X, y, reg=1e-6):
+    X0 = X[y == 0]
+    X1 = X[y == 1]
+    m0 = np.mean(X0, axis=0)
+    m1 = np.mean(X1, axis=0)
 
-    def fit(self, X, y):
-        X = np.asarray(X, float)
-        X0, X1 = X[y == 0], X[y == 1]
-        m0, m1 = X0.mean(0), X1.mean(0)
-        Sw = (X0 - m0).T @ (X0 - m0) + (X1 - m1).T @ (X1 - m1)
-        self.w = np.linalg.solve(Sw + self.reg * np.eye(X.shape[1]), m1 - m0)
-        self.w /= np.linalg.norm(self.w)
-        self.threshold = 0.5 * (X0 @ self.w).mean() + 0.5 * (X1 @ self.w).mean()
-        return self
+    # within-class scatter matrix
+    Sw = (X0 - m0).T @ (X0 - m0) + (X1 - m1).T @ (X1 - m1)
 
-    def decision_function(self, X):
-        return np.asarray(X, float) @ self.w - self.threshold
+    # projection direction w = Sw^-1 (m1 - m0), made length 1
+    w = np.linalg.solve(Sw + reg * np.eye(X.shape[1]), m1 - m0)
+    w = w / np.linalg.norm(w)
 
-    def predict(self, X):
-        return (self.decision_function(X) > 0).astype(int)
+    # threshold is halfway between the two projected class means
+    threshold = 0.5 * np.mean(X0 @ w) + 0.5 * np.mean(X1 @ w)
+    return w, threshold
+
+
+def predict_fisher_lda(w, threshold, X):
+    return (X @ w - threshold > 0).astype(int)
